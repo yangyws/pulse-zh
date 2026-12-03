@@ -1,10 +1,16 @@
-name: Build PULSE APK
+name: Build PULSE-zh APK
 
-# Builds a debug APK in the cloud and attaches it to the run as a download.
-# Runs on every push, and can be triggered manually from the Actions tab.
+# Builds a debug/release APK in the cloud and attaches it to the run as a download,
+# and publishes a GitHub Release on main-zh / main-zh-2.0.
 on:
   push:
+    branches:
+      - main-zh
+      - main-zh-2.0
   workflow_dispatch:
+
+permissions:
+  contents: write
 
 jobs:
   build:
@@ -24,12 +30,53 @@ jobs:
       - name: Make gradlew executable
         run: chmod +x ./gradlew
 
-      - name: Build debug APK
-        run: ./gradlew assembleDebug --no-daemon --stacktrace
+      - name: Restore Release Keystore (if configured)
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+        run: |
+          if [ -n "$ANDROID_KEYSTORE_BASE64" ]; then
+            printf '%s' "$ANDROID_KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/release.jks"
+            echo "ANDROID_KEYSTORE_FILE=$RUNNER_TEMP/release.jks" >> "$GITHUB_ENV"
+          else
+            echo "No ANDROID_KEYSTORE_BASE64 secret found; falling back to debug signing."
+          fi
+
+      - name: Build APK
+        env:
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          mkdir -p output_apks
+          ./gradlew assembleDebug --no-daemon --stacktrace
+          APK_FILE=$(find app/build/outputs/apk -type f -name "*.apk" | head -n 1)
+          cp "$APK_FILE" output_apks/PULSE-v2.0.4-zh.apk
+          ls -la output_apks/
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
-          name: pulse-debug-apk
-          path: app/build/outputs/apk/debug/*.apk
+          name: pulse-apk
+          path: output_apks/*.apk
           if-no-files-found: error
+
+      - name: Publish GitHub Release
+        if: github.ref == 'refs/heads/main-zh' || github.ref == 'refs/heads/main-zh-2.0'
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v2.0.4-zh
+          name: "PULSE-zh v2.0.4 掌機繁體中文化版"
+          body: |
+            ### 🎮 PULSE-zh v2.0.4 掌機繁體中文化版
+
+            - **同步上游**：完整升級至 PULSE 2.0.4（新增 Eclipse 極致純黑主題、大字體排版最佳化，以及 AutoTDP、閉迴路自訂風扇、Quick Access 快捷列、Under the Hood 裝置健康檢測）
+            - **更新率即時同步**：修正控制中心切換 60/120 Hz 即時偵測與 `120 → 60` 目標自動吸附
+            - **完整在地化**：100% 台灣繁體中文介面支援，符合 Android 13+ 原生 `LocaleManager` 即時切換
+            - **獨立套件名稱**：`com.kei.pulse.zh`（可與官方原版 `com.kei.pulse` 並存安裝，設定與資料完全獨立）
+          files: |
+            output_apks/PULSE-v2.0.4-zh.apk
+          draft: false
+          prerelease: false
+          make_latest: true
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

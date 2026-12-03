@@ -1,8 +1,8 @@
 <resources xmlns:tools="http://schemas.android.com/tools">
-    <string name="app_name">PULSE</string>
+    <string name="app_name">PULSE-zh</string>
     <string name="app_full_name" tools:ignore="UnusedResources">P.U.L.S.E.</string>
     <string name="app_backronym" tools:ignore="UnusedResources">效能負載與系統效率調校公用程式</string>
-    <string name="tile_label">PULSE</string>
+    <string name="tile_label">PULSE-zh</string>
     <string name="tile_title">PULSE</string>
     <string name="tile_state_unavailable">無法使用</string>
 
